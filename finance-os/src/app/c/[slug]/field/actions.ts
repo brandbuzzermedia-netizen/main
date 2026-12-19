@@ -272,34 +272,6 @@ export async function readMapsLinkAction(raw: string): Promise<MapsLinkInfo | { 
   return parseMapsUrl(url) ?? { error: "No place or pin found in that link. Open the shop in Google Maps, tap Share, then Copy link." };
 }
 
-const FoundRow = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), place_id: z.string().trim().min(1).max(300) });
-/**
- * Adds places picked in Find on Google Maps. Google's terms allow keeping only the place ID (and the pin for
- * up to 30 days), so nothing else is stored: the name, phone and address are shown live from Google until a
- * person confirms them on the lead. Places already in the OS are skipped.
- */
-export async function addFoundLeadsAction(slug: string, rows: unknown, segment: string, area: string, toField = true): Promise<{ added: number; skipped: number; error?: string }> {
-  const ctx = await writer(slug);
-  const parsed = z.array(FoundRow).max(60).safeParse(rows);
-  if (!parsed.success) return { added: 0, skipped: 0, error: "Could not read the picked places." };
-  const seg = z.enum(SEGMENTS).catch("other").parse(segment);
-  const pids = [...new Set(parsed.data.map((r) => r.place_id))];
-  const { data: have } = await ctx.supabase.from("contacts").select("place_id").eq("organization_id", ctx.company.id).in("place_id", pids);
-  const seen = new Set((have ?? []).map((r) => r.place_id as string));
-  const fresh = parsed.data.filter((r, i, all) => !seen.has(r.place_id) && all.findIndex((x) => x.place_id === r.place_id) === i);
-  if (fresh.length) {
-    const now = new Date().toISOString();
-    const { error } = await ctx.supabase.from("contacts").insert(fresh.map((r) => ({
-      organization_id: ctx.company.id, owner_id: ctx.userId, field_status: toField ? "to_visit" : null, field_segment: seg, source: "Google Maps",
-      full_name: "Unconfirmed place", company_name: null, area: area.trim().slice(0, 120) || null, needs_confirm: true,
-      place_id: r.place_id, lat: Number(r.lat.toFixed(6)), lng: Number(r.lng.toFixed(6)), coords_fetched_at: now,
-    })));
-    if (error) return { added: 0, skipped: parsed.data.length - fresh.length, error: error.message };
-  }
-  revalidatePath(`/c/${slug}`, "layout");
-  return { added: fresh.length, skipped: parsed.data.length - fresh.length };
-}
-
 /** Puts existing leads (from Apollo, CSV imports or outreach) on the field list as "To visit". */
 export async function addExistingToFieldAction(slug: string, fd: FormData) {
   const ctx = await writer(slug);

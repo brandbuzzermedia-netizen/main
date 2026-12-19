@@ -8,10 +8,10 @@ test.beforeEach(async ({ page }) => skipLoader(page));
 const admin = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 const run = Date.now() % 100000;
 
-test("add options: hub, quick add with location, Google Maps link, from your leads, area search without a key", async ({ page }) => {
+test("add options: hub, quick add with location, Google Maps link, from your leads", async ({ page }) => {
   await page.goto("/c/demo-gbs/field/add");
   await expectHealthy(page);
-  for (const name of ["Quick add", "Full form", "Search Google Maps", "Paste or upload a list", "From your leads"]) await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+  for (const name of ["Quick add", "Full form", "Google Maps list", "Paste or upload a list", "From your leads"]) await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
 
   // Quick add: name, phone, segment, one tap; the pin is where you stand.
   await page.getByRole("link", { name: /Quick add/ }).click();
@@ -43,10 +43,6 @@ test("add options: hub, quick add with location, Google Maps link, from your lea
   await expect(page.getByRole("status").first()).toHaveText("1 lead(s) added to your field list.");
   const { data: joined } = await db.from("contacts").select("field_status, field_segment").eq("company_name", `Apollo Garage ${run}`).single();
   expect(joined).toEqual({ field_status: "to_visit", field_segment: "garage" });
-
-  // Area search explains it needs the Maps key when there is none.
-  await page.goto("/c/demo-gbs/field/search");
-  await expect(page.getByText(/Google Maps is not switched on yet|places for/)).toBeVisible();
 });
 
 test("meetings: booked in the OS, with Add to Google Calendar when Google is not connected", async ({ page }) => {

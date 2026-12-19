@@ -10,7 +10,7 @@ import { RecordForm } from "@/components/record-form";
 import { ListView, NOTES } from "@/views/list";
 
 export const metadata: Metadata = { title: "Leads" };
-const CHIPS: [string, string][] = [["Forms", "form"], ["Ads", "ad"], ["Shopify / store", "shop"], ["Approved imports", "import"], ["Referrals", "referr"], ["Partner sources", "partner"], ["Manual", "manual"]];
+const CHIPS: [string, string][] = [["Google Maps", "google maps"], ["Forms", "form"], ["Ads", "ad"], ["Shopify / store", "shop"], ["Approved imports", "import"], ["Referrals", "referr"], ["Partner sources", "partner"], ["Manual", "manual"]];
 
 export default async function LeadsPage({ params, searchParams }: PageProps<"/c/[slug]/leads">) {
   const { slug } = await params;
@@ -27,7 +27,8 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/c/
   const [title, lines] = NOTES.leads;
   return (
     <>
-      <PageHead own={d.own} treat={d.treat} title={d.ren.leads ?? "Leads"} right={ctx.can("crm.write") ? <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Cta href={`${base}/find`}>Find on Google Maps</Cta><Cta href={`${base}/import`}>Import</Cta><Cta href={`${base}?add=1`}>+ Add</Cta></span> : undefined} />
+      <PageHead own={d.own} treat={d.treat} title={d.ren.leads ?? "Leads"} right={ctx.can("crm.write") ? <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Cta href={`${base}/maps-csv`}>Google Maps CSV</Cta><Cta href={`${base}/import`}>Import</Cta><Cta href={`${base}?add=1`}>+ Add</Cta></span> : undefined} />
+      {typeof sp.note === "string" && <div role="status" style={{ background: "#fff", border: "1px solid #E4E0D6", borderLeft: "3px solid var(--co-btn)", borderRadius: 4, padding: "10px 14px", marginBottom: 16, fontSize: 14, lineHeight: 1.5 }}>{sp.note}</div>}
       <ListView vm={{
         chips: CHIPS.map(([l]) => ({ l, href: src?.[0] === l ? base : `${base}?source=${encodeURIComponent(l)}`, on: src?.[0] === l })),
         head: ["LEAD", "SOURCE", "SCORE", "OWNER"],

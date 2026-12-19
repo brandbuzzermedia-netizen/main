@@ -15,7 +15,7 @@ test.describe.serial("congratulations", () => {
     await noLoader(page);
     await page.addInitScript(() => { (window as Window & { __dpNoCelebrate?: boolean }).__dpNoCelebrate = true; });
     await page.goto("/c/demo-gbs/team");
-    const card = page.locator("article").filter({ hasText: /Demo Sales Rep|e2e-rep/ }).first();
+    const card = page.locator("article").filter({ hasText: /Demo Sales Rep|E2E Rep|e2e-rep/ }).first();
     await card.getByRole("button", { name: "Congratulate" }).click();
     await card.getByLabel("Message").fill(`Brilliant week ${run}`);
     await card.getByRole("button", { name: "Send" }).click();
@@ -74,7 +74,7 @@ test("admin employee view: see a rep's home, read-only", async ({ browser }) => 
   await noLoader(page);
   await page.addInitScript(() => { (window as Window & { __dpNoCelebrate?: boolean }).__dpNoCelebrate = true; });
   await page.goto("/c/demo-gbs/team");
-  await page.locator("article").filter({ hasText: /Demo Sales Rep|e2e-rep/ }).first().getByRole("link", { name: "Employee view" }).click();
+  await page.locator("article").filter({ hasText: /Demo Sales Rep|E2E Rep|e2e-rep/ }).first().getByRole("link", { name: "Employee view" }).click();
   await expect(page.getByRole("status")).toContainText("Employee view of");
   await expect(page.getByText("My target this month")).toBeVisible();
   await expect(page.getByText("Leads to call")).toBeVisible();
