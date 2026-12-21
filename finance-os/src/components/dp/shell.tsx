@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Sidebar, type DpNavItem, type StopControl } from "./sidebar";
 import { Bell, Me, MenuButton, Search, Switcher, type BellItem, type WsOption } from "./topbar";
+import { PullToRefresh, RefreshButton } from "./refresh";
 import { markActivitySeenAction } from "@/app/activity-actions";
 import { WorkspaceLoader } from "./loader";
 import { TabBar } from "./tabbar";
@@ -19,13 +20,15 @@ export function DpShell({ theme, wsId, nav, homeHref, stop, note, switcher, sear
     <div className="dp-root" style={{ ...vars, display: "flex", height: "100vh", fontFamily: "var(--font-figtree), sans-serif", color: C.ink, background: C.bg, overflow: "hidden" }}>
       <WorkspaceLoader id={wsId} theme={theme} />
       <Sidebar theme={theme} nav={nav} homeHref={homeHref} stop={stop} note={note} plusHref={plusHref} />
-      <main style={{ flex: 1, minWidth: 0, overflow: "auto" }}>
+      <main className="dp-main" style={{ flex: 1, minWidth: 0, overflow: "auto" }}>
+        <PullToRefresh />
         <div className="dp-topbar" style={{ position: "sticky", top: 0, zIndex: 5, background: `${C.bg}f2`, backdropFilter: "blur(8px)", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10, padding: "12px 32px" }}>
           <MenuButton />
           <Search placeholder={search.placeholder} action={search.action} />
           <Switcher options={switcher.options} current={switcher.current} acc={theme.btn} />
           <div className="dp-spacer" style={{ flex: 1 }} />
           <InstallButton />
+          <RefreshButton />
           <Bell href={bell.href} count={bell.count} hi={theme.btn} items={bell.items} unread={bell.unread} allHref={bell.allHref} markSeen={markActivitySeenAction} />
           <Me initials={user.initials} name={user.name} role={user.role} side={C.ink} />
           {plusHref && (
