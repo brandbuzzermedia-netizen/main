@@ -1,0 +1,10 @@
+title,totalScore,reviewsCount,street,city,phone,categoryName,website,url,placeId,location/lat,location/lng
+Sample Shine Car Detailing,4.7,312,"27th Main Road, HSR Layout",Bengaluru,9000000101,Car detailing service,https://example.com/shine,https://www.google.com/maps/search/?api=1&query=12.9116,77.6474,SAMPLE-PLACE-001,12.9116,77.6474
+Sample Gloss Ceramic Studio,4.9,128,"80 Feet Road, Koramangala",Bengaluru,9000000102,Ceramic coating service,,,SAMPLE-PLACE-002,12.9352,77.6245
+Sample Wheel Care Garage,4.2,64,"16th Main, BTM Layout",Bengaluru,9000000103,Auto repair shop,,,SAMPLE-PLACE-003,12.9166,77.6101
+Sample Prime Used Cars,4.4,210,"Hosur Road, Bommanahalli",Bengaluru,9000000104,Used car dealer,https://example.com/primecars,,SAMPLE-PLACE-004,12.9010,77.6280
+Sample Speedy Tyres and Alignment,4.0,95,"Sarjapur Road, Bellandur",Bengaluru,9000000105,Tyre shop,,,SAMPLE-PLACE-005,12.9259,77.6762
+Sample Foam Wash Point,3.9,22,"100 Feet Road, Indiranagar",Bengaluru,,Car wash,,,SAMPLE-PLACE-006,12.9784,77.6408
+Sample Auto Hub Jayanagar,4.5,340,"4th Block, Jayanagar",Bengaluru,9000000107,Auto repair shop,,,,,
+Sample Shine Car Detailing,4.7,312,"HSR Layout",Bengaluru,9000000101,Car detailing service,,,SAMPLE-PLACE-001,12.9116,77.6474
+,4.1,10,"Whitefield",Bengaluru,9000000109,Car detailing service,,,SAMPLE-PLACE-009,12.9698,77.7500
