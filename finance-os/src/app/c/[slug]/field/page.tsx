@@ -7,7 +7,7 @@ import { designFor } from "@/domain/design";
 import { PageHead } from "@/components/dp/shell";
 import { LeadRow, RouteBuilder } from "@/components/field/field-client";
 import { funnel } from "@/lib/field-sales";
-import { loadFieldLeads, weekStart } from "@/lib/field-data";
+import { loadFieldLeads, weekStart, type FieldQuery } from "@/lib/field-data";
 import { saveRouteAction } from "./actions";
 import { Box, FieldTabs } from "./tabs";
 
@@ -24,13 +24,19 @@ export default async function FieldToday({ params, searchParams }: PageProps<"/c
   const team = sp.who === "team" && ctx.can("crm.read_all");
   let visitsQ = ctx.supabase.from("field_visits").select("outcome, amount_minor, visited_at").eq("organization_id", ctx.company.id).gte("visited_at", `${monday}T00:00:00+05:30`);
   if (!team) visitsQ = visitsQ.eq("created_by", ctx.userId);
-  const [leads, { data: plan }, { data: visits }, { data: meets }] = await Promise.all([
-    loadFieldLeads(ctx),
-    ctx.supabase.from("field_route_plans").select("contact_ids").eq("organization_id", ctx.company.id).eq("user_id", ctx.userId).eq("plan_date", today).maybeSingle(),
+  const { data: plan } = await ctx.supabase.from("field_route_plans").select("contact_ids").eq("organization_id", ctx.company.id).eq("user_id", ctx.userId).eq("plan_date", today).maybeSingle();
+  const planned = new Set((plan?.contact_ids as string[] | undefined) ?? []);
+  const ids = [...planned].filter((x) => /^[0-9a-f-]{36}$/.test(x));
+  // Only the leads this screen uses: planned, pinned, due or owner-back ones, plus the first 300 others for adding stops.
+  const [useful, others, { data: visits }, { data: meets }] = await Promise.all([
+    loadFieldLeads(ctx, { narrow: (q: FieldQuery) => q.or([`lat.not.is.null`, `next_follow_up_on.lte.${today}`, `owner_back_at.not.is.null`, ...(ids.length ? [`id.in.(${ids.join(",")})`] : [])].join(",")) }),
+    loadFieldLeads(ctx, { max: 300, skipExpire: true, narrow: (q: FieldQuery) => q.is("lat", null).is("owner_back_at", null).or(`next_follow_up_on.is.null,next_follow_up_on.gt.${today}`) }),
     visitsQ.limit(5000),
     ctx.supabase.from("meetings").select("id, title, starts_at, meet_url, contact_id, kind").eq("organization_id", ctx.company.id).eq("owner_id", ctx.userId).eq("status", "scheduled")
       .gte("starts_at", `${today}T00:00:00+05:30`).lte("starts_at", `${today}T23:59:59+05:30`).order("starts_at"),
   ]);
+  const seenIds = new Set(useful.map((l) => l.id));
+  const leads = [...useful, ...others.filter((l) => !seenIds.has(l.id))];
   const vs = (visits ?? []) as { outcome: string; amount_minor: number | null; visited_at: string }[];
   const istDay = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const todays = vs.filter((v) => istDay(v.visited_at) === today);
@@ -39,6 +45,7 @@ export default async function FieldToday({ params, searchParams }: PageProps<"/c
   const due = leads.filter((l) => l.next_follow_up_on && l.next_follow_up_on <= today);
   const back = leads.filter((l) => l.owner_back_at && istDay(l.owner_back_at) === today).sort((a, b) => a.owner_back_at!.localeCompare(b.owner_back_at!));
   const d = designFor(slug);
+  const routeLeads = leads;
   const rows: [string, keyof typeof t][] = [["Visits", "visits"], ["Owners met", "met"], ["Demos", "demos"], ["Interested", "interested"], ["Advances paid", "paid"]];
   const steps: [string, number][] = [["Visits", w.visits], ["Demos", w.demos], ["Interested", w.interested], ["Paid", w.paid]];
   const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -47,7 +54,7 @@ export default async function FieldToday({ params, searchParams }: PageProps<"/c
       <PageHead own={d.own} treat="Plan, navigate and log visits" title="Field sales" tag="Today." />
       <FieldTabs slug={slug} current="" note={sp.note} />
       <Box title="Today's route" aside={<span style={{ fontSize: 13, color: "#6B6B6B" }}>up to 9 stops</span>}>
-        <RouteBuilder slug={slug} leads={leads} initial={(plan?.contact_ids as string[] | undefined) ?? []} today={today} save={saveRouteAction.bind(null, slug)} />
+        <RouteBuilder slug={slug} leads={routeLeads} initial={(plan?.contact_ids as string[] | undefined) ?? []} today={today} save={saveRouteAction.bind(null, slug)} />
       </Box>
       {(meets ?? []).length > 0 && (
         <Box title="Meetings today">

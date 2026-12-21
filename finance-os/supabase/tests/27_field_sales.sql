@@ -76,6 +76,10 @@ insert into public.field_visits (organization_id, contact_id, outcome, note) sel
 select pg_temp.assert(pg_temp.deal_kind((select lead3 from t)) = 'lost', 'not interested: deal lost');
 select pg_temp.assert((select d.lost_reason from public.contacts c join public.deals d on d.id = c.auto_deal_id where c.id = (select lead3 from t)) = 'Too expensive', 'lost reason on the deal');
 
+-- The area filter lists each area once.
+update public.contacts set area = 'HSR Layout' where id in ((select lead from t), (select lead3 from t));
+select pg_temp.assert((select array_agg(a) from public.field_areas((select org from t)) a) = array['HSR Layout'], 'distinct areas');
+
 -- Route plans: at most 9 stops.
 insert into public.field_route_plans (organization_id, plan_date, contact_ids) select org, '2026-11-23', array[lead, lead2] from t;
 select pg_temp.assert_raises($$insert into public.field_route_plans (organization_id, plan_date, contact_ids) select org, '2026-11-24', array_fill(lead, array[10]) from t$$, 'check', 'more than 9 stops refused');

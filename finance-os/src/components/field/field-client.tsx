@@ -111,7 +111,8 @@ export function LeadRow({ l, slug, km }: { l: FieldLead; slug: string; km?: numb
   );
 }
 
-export function NearMeList({ leads, slug, empty }: { leads: FieldLead[]; slug: string; empty?: ReactNode }) {
+/** Big lists stay quick on a phone: at most `max` rows are drawn; filters and search reach the rest. */
+export function NearMeList({ leads, slug, empty, max = 300 }: { leads: FieldLead[]; slug: string; empty?: ReactNode; max?: number }) {
   const [here, setHere] = useState<Point | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -126,7 +127,8 @@ export function NearMeList({ leads, slug, empty }: { leads: FieldLead[]; slug: s
         style={{ ...bigPrimary, width: "100%", marginBottom: 8 }}>{busy ? "Finding you…" : here ? "Near me: refresh" : "Near me"}</button>
       {msg && <div role="status" style={{ color: "#B42318", fontSize: 13.5, marginBottom: 8 }}>{msg}</div>}
       {here && <div style={{ fontSize: 13, color: muted, marginBottom: 4 }}>Sorted by distance from you. Leads without a pin are at the end.</div>}
-      {sorted.length === 0 ? empty : sorted.map(({ l, km }) => <LeadRow key={l.id} l={l} slug={slug} km={km} />)}
+      {sorted.length === 0 ? empty : sorted.slice(0, max).map(({ l, km }) => <LeadRow key={l.id} l={l} slug={slug} km={km} />)}
+      {sorted.length > max && <div style={{ fontSize: 13, color: muted, padding: "12px 0" }}>Showing {max} of {sorted.length}. Pick an area, segment or search to see the others.</div>}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { designFor } from "@/domain/design";
 import { PageHead } from "@/components/dp/shell";
 import { NearMeList } from "@/components/field/field-client";
 import { FIELD_STATUSES, SEGMENT_LABEL, SEGMENTS, STATUS_LABEL } from "@/lib/field-sales";
-import { loadFieldLeads } from "@/lib/field-data";
+import { loadFieldAreas, loadFieldLeads, type FieldQuery } from "@/lib/field-data";
 import { FieldTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Field leads" };
@@ -22,14 +22,28 @@ export default async function FieldLeads({ params, searchParams }: PageProps<"/c
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const f = { segment: one(sp.segment), status: one(sp.status), area: one(sp.area), due: one(sp.due) === "1", q: one(sp.q).trim().toLowerCase() };
   const today = todayInBusinessTz();
-  const all = await loadFieldLeads(ctx, { includeLost: f.status === "lost" });
-  const areas = [...new Set(all.map((l) => l.area).filter(Boolean) as string[])].sort();
-  const leads = all.filter((l) => (!f.segment || l.field_segment === f.segment) && (!f.status || l.field_status === f.status) && (!f.area || l.area === f.area)
-    && (!f.due || (l.next_follow_up_on !== null && l.next_follow_up_on <= today))
-    && (!f.q || [l.company_name, l.full_name, l.phone_e164, l.area].some((x) => x?.toLowerCase().includes(f.q))));
+  // Filters run in the database. Without a filter the phone gets the first 300 leads plus every lead with a pin (for Near me).
+  const filtered = Boolean(f.segment || f.status || f.area || f.due || f.q);
+  const term = f.q.replace(/[%_,()*\\]/g, " ").trim();
+  const narrow = (q: FieldQuery) => {
+    if (f.segment) q = q.eq("field_segment", f.segment);
+    if (f.status) q = q.eq("field_status", f.status);
+    if (f.area) q = q.eq("area", f.area);
+    if (f.due) q = q.lte("next_follow_up_on", today);
+    if (term) q = q.or(`company_name.ilike.%${term}%,full_name.ilike.%${term}%,phone_e164.ilike.%${term}%,area.ilike.%${term}%`);
+    return q;
+  };
+  const [areas, total, leads, pinned] = await Promise.all([
+    loadFieldAreas(ctx),
+    ctx.supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", ctx.company.id).not("field_status", "is", null).neq("field_status", "lost").then((r) => r.count ?? 0),
+    loadFieldLeads(ctx, filtered ? { includeLost: f.status === "lost", narrow } : { max: 300 }),
+    filtered ? Promise.resolve([]) : loadFieldLeads(ctx, { skipExpire: true, narrow: (q: FieldQuery) => q.not("lat", "is", null) }),
+  ]);
+  const seen = new Set(leads.map((l) => l.id));
+  const sent = filtered ? leads : [...pinned.filter((l) => !seen.has(l.id)), ...leads];
   return (
     <>
-      <PageHead own={designFor(slug).own} treat="Field sales" title="Leads" tag={`${leads.length} shown.`} />
+      <PageHead own={designFor(slug).own} treat="Field sales" title="Leads" tag={filtered ? `${leads.length} found.` : `${total} leads.`} />
       <FieldTabs slug={slug} current="/leads" note={sp.note} />
       <form method="get" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 8, marginBottom: 12 }}>
         <input name="q" defaultValue={f.q} placeholder="Search name, phone, area" aria-label="Search" style={{ ...sel, gridColumn: "1 / -1" }} />
@@ -39,7 +53,7 @@ export default async function FieldLeads({ params, searchParams }: PageProps<"/c
         <label style={{ ...sel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" name="due" value="1" defaultChecked={f.due} style={{ width: 20, height: 20 }} />Due today</label>
         <button style={{ ...sel, background: "#141414", color: "#fff", fontWeight: 700, border: 0 }}>Filter</button>
       </form>
-      <NearMeList leads={leads} slug={slug} empty={<div style={{ padding: "16px 0", color: "#6B6B6B" }}>No leads here yet. Tap <a href={`/c/${slug}/field/leads/new`}>+ Add</a> or <a href={`/c/${slug}/field/import`}>Bulk add</a>.</div>} />
+      <NearMeList leads={sent} slug={slug} empty={<div style={{ padding: "16px 0", color: "#6B6B6B" }}>No leads here yet. Tap <a href={`/c/${slug}/field/leads/new`}>+ Add</a> or <a href={`/c/${slug}/field/import`}>Bulk add</a>.</div>} />
     </>
   );
 }
