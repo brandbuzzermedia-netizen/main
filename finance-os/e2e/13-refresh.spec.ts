@@ -41,3 +41,17 @@ test("refresh button and pull-to-refresh bring in new data without leaving the p
   await expect(page.getByText(`Fresh Lead B ${run}`)).toBeVisible();
   expect(page.url()).toBe(url);
 });
+
+test("when a newer version is deployed, the open app offers to update", async ({ page }) => {
+  let version = "build-1";
+  await page.route("**/api/version", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ version }) }));
+  await page.goto("/c/demo-gbs/field");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("A new version of the app is ready")).toHaveCount(0);
+  version = "build-2"; // a deploy happens while the app is open
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("A new version of the app is ready")).toBeVisible();
+  const reloaded = page.waitForEvent("load");
+  await page.getByRole("button", { name: "Update" }).click();
+  await reloaded;
+});

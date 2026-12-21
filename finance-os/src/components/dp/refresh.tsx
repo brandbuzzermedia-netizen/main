@@ -95,3 +95,44 @@ export function PullToRefresh({ scroller = ".dp-main" }: { scroller?: string }) 
     </div>
   );
 }
+
+/**
+ * Keeps an open app on the newest version. It notes which build is live when the app starts, checks again when
+ * the app comes back to the front and every 10 minutes, and when a newer build is live it reloads by itself
+ * (only right after coming back, when nothing is being typed) or offers an "Update" button.
+ */
+export function UpdateCheck() {
+  const first = useRef<string | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let away = 0;
+    const check = async (resumed: boolean) => {
+      try {
+        const r = await fetch("/api/version", { cache: "no-store" });
+        const { version } = (await r.json()) as { version: string };
+        if (first.current === null) { first.current = version; return; }
+        if (version === first.current) return;
+        const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement;
+        if (resumed && !typing) window.location.reload();
+        else setReady(true);
+      } catch { /* offline: try again later */ }
+    };
+    void check(false);
+    const vis = () => {
+      if (document.visibilityState === "hidden") { away = Date.now(); return; }
+      void check(away > 0 && Date.now() - away > 30_000);
+      away = 0;
+    };
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void check(false); }, 10 * 60_000);
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", vis); };
+  }, []);
+  if (!ready) return null;
+  return (
+    <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)", zIndex: 70,
+      display: "flex", alignItems: "center", gap: 12, background: "#141414", color: "#fff", borderRadius: 999, padding: "10px 12px 10px 18px", boxShadow: "0 8px 24px rgba(0,0,0,.25)", fontSize: 14, whiteSpace: "nowrap" }}>
+      A new version of the app is ready
+      <button type="button" onClick={() => window.location.reload()} style={{ background: "#fff", color: "#141414", border: 0, borderRadius: 999, padding: "8px 14px", fontWeight: 700, cursor: "pointer" }}>Update</button>
+    </div>
+  );
+}

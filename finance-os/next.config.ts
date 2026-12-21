@@ -22,6 +22,8 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  // A stamp for each build, so the open app can tell that a newer version was deployed (see /api/version).
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_DEPLOYMENT_ID ?? String(Date.now()) },
   // Finance data must always be read fresh per request, so Cache Components (static
   // shells, cached reads) stays off. Every page here is dynamic and authenticated.
   cacheComponents: false,

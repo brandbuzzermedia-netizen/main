@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Sidebar, type DpNavItem, type StopControl } from "./sidebar";
 import { Bell, Me, MenuButton, Search, Switcher, type BellItem, type WsOption } from "./topbar";
-import { PullToRefresh, RefreshButton } from "./refresh";
+import { PullToRefresh, RefreshButton, UpdateCheck } from "./refresh";
 import { markActivitySeenAction } from "@/app/activity-actions";
 import { WorkspaceLoader } from "./loader";
 import { TabBar } from "./tabbar";
@@ -22,6 +22,7 @@ export function DpShell({ theme, wsId, nav, homeHref, stop, note, switcher, sear
       <Sidebar theme={theme} nav={nav} homeHref={homeHref} stop={stop} note={note} plusHref={plusHref} />
       <main className="dp-main" style={{ flex: 1, minWidth: 0, overflow: "auto" }}>
         <PullToRefresh />
+        <UpdateCheck />
         <div className="dp-topbar" style={{ position: "sticky", top: 0, zIndex: 5, background: `${C.bg}f2`, backdropFilter: "blur(8px)", borderBottom: `1px solid ${C.line}`, display: "flex", alignItems: "center", gap: 10, padding: "12px 32px" }}>
           <MenuButton />
           <Search placeholder={search.placeholder} action={search.action} />
