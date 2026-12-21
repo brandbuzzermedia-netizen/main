@@ -14,11 +14,14 @@ const shop = `Shine Detailing ${run}`;
 test("field sales: add at the shop, check in, advance paid hands off to delivery", async ({ page }) => {
   await page.goto("/c/demo-gbs/field");
   await expectHealthy(page);
-  await expect(page.getByRole("heading", { name: "Today's route" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Follow-ups due" })).toBeVisible();
+  // No map, Near me or route any more: leads come in by CSV.
+  await expect(page.getByRole("heading", { name: "Today's route" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Field sales" })).not.toContainText("Map");
+  await expect(page.getByRole("link", { name: "+ Add CSV" })).toBeVisible();
 
-  // Add a lead standing at the shop: the pin comes from the phone's location.
-  await page.getByRole("link", { name: "+ Add" }).click();
-  await page.getByRole("link", { name: /Full form/ }).click();
+  // A lead can still be added by hand from its own page (the pin comes from the phone's location).
+  await page.goto("/c/demo-gbs/field/leads/new");
   await page.fill("input[name=company_name]", shop);
   await page.fill("input[name=owner_name]", "Ravi");
   await page.fill("input[name=phone]", phone);
@@ -86,30 +89,24 @@ test("field sales: add at the shop, check in, advance paid hands off to delivery
   await expect(page.getByRole("link", { name: new RegExp(shop) })).toBeVisible();
 });
 
-test("field sales: bulk add skips duplicates, near me sorts by distance, today's route opens Google Maps", async ({ page }) => {
+test("field sales: + Add CSV puts leads on the field list, skips duplicates; the list has Navigate and no Near me", async ({ page }) => {
   const p2 = `97${String(run).padStart(5, "0")}456`;
-  await page.goto("/c/demo-gbs/field/import");
-  await page.fill("textarea[name=text]", `Business name,Owner,Phone,Area,Segment,Lat,Lng\nKoramangala Motors ${run},Anil,${p2},Koramangala,Used cars,12.9352,77.6245\nRepeat ${run},X,${p2},BTM,Garage,,\n`);
+  await page.goto("/c/demo-gbs/field");
+  await page.getByRole("link", { name: "+ Add CSV" }).click();
+  await page.fill("textarea[name=text]", `Business,Owner,Phone,Area,Industry,Latitude,Longitude\nKoramangala Motors ${run},Anil,${p2},Koramangala,Used car dealer,12.9352,77.6245\nRepeat ${run},X,${p2},BTM,Car garage,,\n`);
   await page.getByRole("button", { name: "Add leads" }).click();
-  await expect(page.getByRole("status").first()).toContainText("Added 1 lead(s).");
-  await expect(page.getByRole("status").first()).toContainText("1 duplicate row(s)");
+  await expect(page).toHaveURL(/\/c\/demo-gbs\/field\/leads/);
+  await expect(page.getByRole("status").first()).toContainText("Added 1 lead(s) to the field list.");
+  await expect(page.getByRole("status").first()).toContainText("1 repeated in the file.");
 
   await page.goto(`/c/demo-gbs/field/leads?q=${run}`);
-  await page.getByRole("button", { name: "Near me" }).click();
-  await expect(page.getByText("Sorted by distance from you.")).toBeVisible();
-  await expect(page.getByText(/^\d+(\.\d)? km$/).first()).toBeVisible();
-
-  await page.goto("/c/demo-gbs/field");
-  await page.getByRole("button", { name: "Auto-pick" }).click();
-  const route = page.getByRole("link", { name: /Open route in Google Maps/ });
-  await expect(route).toHaveAttribute("href", /origin=12\.9116%2C77\.6474/); // origin appears once the phone's location is read
-  const href = (await route.getAttribute("href"))!;
-  expect(href).toMatch(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=12\.9116%2C77\.6474&destination=/);
-  await page.reload();
-  await expect(page.getByRole("link", { name: /Open route in Google Maps/ })).toBeVisible(); // the route is saved for today
-
-  // Without a Maps key the map falls back to the list with Google Maps links.
-  await page.goto("/c/demo-gbs/field/map");
-  await expect(page.getByText(/Map view needs a Google Maps key|Google Maps did not load/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Near me" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: new RegExp(`Navigate to Koramangala Motors ${run}`) })).toHaveAttribute("href", /destination=12\.9352%2C77\.6245/);
+
+  // Filter by area.
+  await page.goto("/c/demo-gbs/field/leads?area=Koramangala");
+  await expect(page.getByText(`Koramangala Motors ${run}`)).toBeVisible();
+
+  // The map page is gone.
+  expect((await page.goto("/c/demo-gbs/field/map"))?.status()).toBe(404);
 });

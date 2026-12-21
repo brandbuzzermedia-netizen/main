@@ -4,7 +4,7 @@ import { getCompanyContext } from "@/lib/workspace";
 import { todayInBusinessTz } from "@/domain/dates";
 import { designFor } from "@/domain/design";
 import { PageHead } from "@/components/dp/shell";
-import { NearMeList } from "@/components/field/field-client";
+import { LeadList } from "@/components/field/field-client";
 import { FIELD_STATUSES, SEGMENT_LABEL, SEGMENTS, STATUS_LABEL } from "@/lib/field-sales";
 import { loadFieldAreas, loadFieldLeads, type FieldQuery } from "@/lib/field-data";
 import { FieldTabs } from "../tabs";
@@ -22,7 +22,7 @@ export default async function FieldLeads({ params, searchParams }: PageProps<"/c
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
   const f = { segment: one(sp.segment), status: one(sp.status), area: one(sp.area), due: one(sp.due) === "1", q: one(sp.q).trim().toLowerCase() };
   const today = todayInBusinessTz();
-  // Filters run in the database. Without a filter the phone gets the first 300 leads plus every lead with a pin (for Near me).
+  // Filters run in the database. Without a filter the phone gets the first 300 leads.
   const filtered = Boolean(f.segment || f.status || f.area || f.due || f.q);
   const term = f.q.replace(/[%_,()*\\]/g, " ").trim();
   const narrow = (q: FieldQuery) => {
@@ -33,14 +33,12 @@ export default async function FieldLeads({ params, searchParams }: PageProps<"/c
     if (term) q = q.or(`company_name.ilike.%${term}%,full_name.ilike.%${term}%,phone_e164.ilike.%${term}%,area.ilike.%${term}%`);
     return q;
   };
-  const [areas, total, leads, pinned] = await Promise.all([
+  const [areas, total, leads] = await Promise.all([
     loadFieldAreas(ctx),
     ctx.supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", ctx.company.id).not("field_status", "is", null).neq("field_status", "lost").then((r) => r.count ?? 0),
     loadFieldLeads(ctx, filtered ? { includeLost: f.status === "lost", narrow } : { max: 300 }),
-    filtered ? Promise.resolve([]) : loadFieldLeads(ctx, { skipExpire: true, narrow: (q: FieldQuery) => q.not("lat", "is", null) }),
   ]);
-  const seen = new Set(leads.map((l) => l.id));
-  const sent = filtered ? leads : [...pinned.filter((l) => !seen.has(l.id)), ...leads];
+  const sent = leads;
   return (
     <>
       <PageHead own={designFor(slug).own} treat="Field sales" title="Leads" tag={filtered ? `${leads.length} found.` : `${total} leads.`} />
@@ -53,7 +51,7 @@ export default async function FieldLeads({ params, searchParams }: PageProps<"/c
         <label style={{ ...sel, display: "flex", alignItems: "center", gap: 8 }}><input type="checkbox" name="due" value="1" defaultChecked={f.due} style={{ width: 20, height: 20 }} />Due today</label>
         <button style={{ ...sel, background: "#141414", color: "#fff", fontWeight: 700, border: 0 }}>Filter</button>
       </form>
-      <NearMeList leads={sent} slug={slug} empty={<div style={{ padding: "16px 0", color: "#6B6B6B" }}>No leads here yet. Tap <a href={`/c/${slug}/field/leads/new`}>+ Add</a> or <a href={`/c/${slug}/field/import`}>Bulk add</a>.</div>} />
+      <LeadList leads={sent} slug={slug} empty={<div style={{ padding: "16px 0", color: "#6B6B6B" }}>No leads here yet. Upload a CSV under <a href={`/c/${slug}/field/add`}>+ Add CSV</a>.</div>} />
     </>
   );
 }

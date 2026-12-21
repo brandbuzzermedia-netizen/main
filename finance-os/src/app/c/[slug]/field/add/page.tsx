@@ -3,36 +3,39 @@ import { notFound } from "next/navigation";
 import { getCompanyContext } from "@/lib/workspace";
 import { designFor } from "@/domain/design";
 import { PageHead } from "@/components/dp/shell";
-import { FieldTabs } from "../tabs";
+import { bigPrimary } from "@/components/field/field-client";
+import { importMapsCsvAction } from "../../leads/maps-csv/actions";
+import { Box, FieldTabs } from "../tabs";
 
-export const metadata: Metadata = { title: "Add leads" };
+export const metadata: Metadata = { title: "Add leads by CSV" };
 
-const OPTIONS = [
-  ["/quick", "Quick add", "Standing at the shop: name, phone, one tap. The pin is where you are."],
-  ["/leads/new", "Full form", "All the details, a Google Maps link or address search, and the pin."],
-  ["@/leads/maps-csv", "Google Maps list (CSV)", "Upload the CSV from your Google Maps extractor: leads, pins and the field list in one go."],
-  ["/import", "Paste or upload a list", "Rows from Google Sheets or Excel, or a CSV. Duplicates by phone are skipped."],
-  ["/from-leads", "From your leads", "Leads already in the OS (Apollo, imports, outreach) onto your field list."],
-] as const;
-
-/** Every way to add field leads, one big button each. */
-export default async function AddHub({ params, searchParams }: PageProps<"/c/[slug]/field/add">) {
+/** The one way to add field leads: upload a CSV (or paste rows). They land on the field list as To visit. */
+export default async function AddCsv({ params, searchParams }: PageProps<"/c/[slug]/field/add">) {
   const { slug } = await params;
   const sp = await searchParams;
   const ctx = await getCompanyContext(slug);
   if (!ctx.can("crm.write")) notFound();
   return (
     <>
-      <PageHead own={designFor(slug).own} treat="Field sales" title="Add leads" tag="Five ways." />
+      <PageHead own={designFor(slug).own} treat="Field sales" title="Add leads" tag="Upload a CSV." />
       <FieldTabs slug={slug} current="/add" note={sp.note} />
-      <div style={{ display: "grid", gap: 10 }}>
-        {OPTIONS.map(([p, t, d], i) => (
-          <a key={p} href={p.startsWith("@") ? `/c/${slug}${p.slice(1)}` : `/c/${slug}/field${p}`} style={{ display: "block", background: i === 0 ? "var(--co-btn)" : "#fff", color: i === 0 ? "#fff" : "#141414", border: i === 0 ? 0 : "1px solid #E4E0D6", borderRadius: 14, padding: "16px 18px", textDecoration: "none", minHeight: 64 }}>
-            <b style={{ fontSize: 17 }}>{t}</b>
-            <div style={{ fontSize: 13.5, marginTop: 4, opacity: i === 0 ? 0.9 : 1, color: i === 0 ? "#fff" : "#6B6B6B", lineHeight: 1.4 }}>{d}</div>
-          </a>
-        ))}
-      </div>
+      <Box title="Upload a CSV">
+        <form action={importMapsCsvAction.bind(null, slug)} style={{ display: "grid", gap: 12 }}>
+          <input type="hidden" name="back" value="field" /><input type="hidden" name="to_field" value="on" />
+          <div style={{ fontSize: 14, lineHeight: 1.55, color: "#444" }}>
+            First row is the header. Columns it understands: <b>Business / Title / Name</b> (needed), Phone, Address (or Street, Area, City),
+            Industry or Category, Rating, Reviews, Website, Google Maps link, Place ID, Latitude, Longitude. Each business needs a phone, an address or a map pin.
+            Businesses already in the OS (same phone or Google place ID) are skipped.
+          </div>
+          <label style={{ fontSize: 14, display: "grid", gap: 6 }}>CSV file<input type="file" name="file" accept=".csv,text/csv" style={{ fontSize: 15 }} /></label>
+          <label style={{ fontSize: 14, display: "grid", gap: 6 }}>Or paste rows (from Google Sheets or Excel)
+            <textarea name="text" rows={6} placeholder={"Business,Phone,Address,Area,Industry\nShine Car Detailing,9845012345,\"27th Main, HSR Layout\",HSR Layout,Car detailing / wash"}
+              style={{ width: "100%", border: "1px solid #E4E0D6", borderRadius: 10, padding: 12, fontSize: 14, fontFamily: "var(--font-mono), monospace", boxSizing: "border-box" }} />
+          </label>
+          <button style={{ ...bigPrimary, width: "100%" }}>Add leads</button>
+          <div style={{ fontSize: 12.5, color: "#6B6B6B" }}>New leads start as To visit. Change their status on each lead; the deal moves along the pipeline by itself.</div>
+        </form>
+      </Box>
     </>
   );
 }

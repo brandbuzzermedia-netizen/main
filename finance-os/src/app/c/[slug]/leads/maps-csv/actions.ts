@@ -12,7 +12,8 @@ import { MAPS_COLUMN_LABELS, planMapsImport } from "@/lib/maps-import";
 export async function importMapsCsvAction(slug: string, fd: FormData) {
   const ctx = await getCompanyContext(slug);
   if (!ctx.can("crm.write")) throw new Error("Not allowed");
-  const back = (note: string) => redirect(`/c/${slug}/leads/maps-csv?note=${encodeURIComponent(note)}`);
+  const field = fd.get("back") === "field";
+  const back = (note: string) => redirect(`/c/${slug}/${field ? "field/add" : "leads/maps-csv"}?note=${encodeURIComponent(note)}`);
   const file = fd.get("file");
   if (file instanceof File && file.size > 5_000_000) back("That file is over 5 MB. Split it into smaller files.");
   const text = file instanceof File && file.size > 0 ? await file.text() : String(fd.get("text") ?? "");
@@ -39,9 +40,9 @@ export async function importMapsCsvAction(slug: string, fd: FormData) {
   let added = 0;
   for (let i = 0; i < fresh.length; i += 500) {
     const { data, error } = await ctx.supabase.from("contacts").insert(fresh.slice(i, i + 500).map((r) => ({
-      organization_id: ctx.company.id, owner_id: ctx.userId, ...r, source: "Google Maps", lead_status: "new",
+      organization_id: ctx.company.id, owner_id: ctx.userId, ...r, source: field ? "CSV import" : "Google Maps", lead_status: "new",
       consent_basis: "legitimate_interest", consent_at: now,
-      consent_note: "Business listing from Google Maps (B2B). Calls, visits and email only; WhatsApp only after they opt in.",
+      consent_note: `Business list (${field ? "CSV import" : "Google Maps"}, B2B). Calls, visits and email only; WhatsApp only after they opt in.`,
       field_status: toField ? "to_visit" : null,
     }))).select("id");
     if (error) back(`Stopped after ${added} leads: ${error.message}`);
@@ -50,8 +51,8 @@ export async function importMapsCsvAction(slug: string, fd: FormData) {
   revalidatePath(`/c/${slug}`, "layout");
   const cols = Object.entries(plan.mapped).map(([k, h]) => `${MAPS_COLUMN_LABELS[k as keyof typeof MAPS_COLUMN_LABELS]} ← "${h}"`).join(", ");
   const skipped = plan.rows.length - fresh.length;
-  redirect(`/c/${slug}/leads?source=${encodeURIComponent("Google Maps")}&note=${encodeURIComponent(
-    `Added ${added} lead(s) from Google Maps${toField ? ", also on the field visit list and map" : ""}.`
+  redirect(`/c/${slug}/${field ? "field/leads?" : `leads?source=${encodeURIComponent("Google Maps")}&`}note=${encodeURIComponent(
+    `Added ${added} lead(s)${field ? " to the field list" : ` from Google Maps${toField ? ", also on the field visit list" : ""}`}.`
     + (skipped ? ` ${skipped} already in the OS were skipped.` : "") + (plan.duplicatesInFile ? ` ${plan.duplicatesInFile} repeated in the file.` : "")
     + (plan.invalid ? ` ${plan.invalid} row(s) had no name, or no phone, address or pin.` : "") + ` Columns used: ${cols}.`)}`);
 }

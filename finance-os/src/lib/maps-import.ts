@@ -15,7 +15,7 @@ const SYN: Record<string, string[]> = {
   street: ["street"],
   area: ["neighborhood", "neighbourhood", "area", "locality", "sublocality"],
   city: ["city", "town"],
-  category: ["category name", "category", "categories", "main category", "type", "business type"],
+  category: ["category name", "category", "categories", "main category", "type", "business type", "industry", "segment"],
   rating: ["total score", "rating", "stars", "average rating", "google rating"],
   reviews: ["reviews count", "reviews", "review count", "number of reviews", "user ratings total", "total reviews"],
   website: ["website", "site", "web", "website url"],

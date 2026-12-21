@@ -5,7 +5,7 @@ import { expectHealthy, OWNER_STATE, skipLoader } from "./helpers";
 test.use({ storageState: OWNER_STATE });
 test.beforeEach(async ({ page }) => skipLoader(page));
 
-test("Google Maps CSV: upload from the Leads tab, leads land on the contacts list and the field map; a repeat upload adds nothing", async ({ page }) => {
+test("Google Maps CSV: upload from the Leads tab, leads land on the contacts list and the field list; a repeat upload adds nothing", async ({ page }) => {
   const run = Date.now() % 100000;
   const p5 = String(run).padStart(5, "0");
   const csv = [
@@ -22,7 +22,7 @@ test("Google Maps CSV: upload from the Leads tab, leads land on the contacts lis
   };
   await upload();
   await expect(page).toHaveURL(/\/c\/demo-gbs\/leads\?source=Google/);
-  await expect(page.getByRole("status")).toContainText("Added 2 lead(s) from Google Maps, also on the field visit list and map.");
+  await expect(page.getByRole("status")).toContainText("Added 2 lead(s) from Google Maps, also on the field visit list.");
   await expect(page.getByText(`Gloss Detailing ${run}`).first()).toBeVisible();
 
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -30,7 +30,7 @@ test("Google Maps CSV: upload from the Leads tab, leads land on the contacts lis
   expect(data).toMatchObject({ company_name: `Gloss Detailing ${run}`, phone_e164: `+9198450${p5}`, lat: 12.9116, field_status: "to_visit", field_segment: "car_detailing", source: "Google Maps" });
   expect(data!.notes).toContain("Google rating 4.7 (312 reviews)");
 
-  // On the field list (and map), with directions.
+  // On the field list, with directions.
   await page.goto(`/c/demo-gbs/field/leads?q=${run}`);
   await expect(page.getByRole("link", { name: `Navigate to Gloss Detailing ${run}` })).toHaveAttribute("href", /destination=12\.9116%2C77\.6474/);
 

@@ -4,12 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCompanyContext } from "@/lib/workspace";
-import { todayInBusinessTz } from "@/domain/dates";
 import { parseMoneyToMinor } from "@/domain/money";
 import { toE164 } from "@/lib/lead-import";
 import { accessToken, createEvent, disconnect } from "@/integrations/google/calendar";
 import { endOf } from "@/integrations/google/event";
-import { FIELD_STATUSES, isGoogleMapsUrl, isShortMapsLink, MAX_ROUTE_STOPS, OUTCOMES, parseMapsUrl, planFieldImport, SEGMENTS, SOURCES, type MapsLinkInfo } from "@/lib/field-sales";
+import { FIELD_STATUSES, isGoogleMapsUrl, isShortMapsLink, OUTCOMES, parseMapsUrl, SEGMENTS, SOURCES, type MapsLinkInfo } from "@/lib/field-sales";
 import { getUser } from "@/lib/auth";
 
 async function writer(slug: string) {
@@ -112,42 +111,6 @@ export async function setStatusAction(slug: string, id: string, fd: FormData) {
     .eq("id", id).eq("organization_id", ctx.company.id);
   revalidatePath(`/c/${slug}`, "layout");
   return go(slug, `/leads/${id}`, error ? `Not saved: ${error.message}` : status.data === "advance_paid" ? "Advance paid. The delivery team has a task due in 7 days." : "Status updated.");
-}
-
-/** Bulk add from pasted rows or a CSV. Duplicates by phone are skipped; leads already in the OS join the field list. */
-export async function importFieldLeadsAction(slug: string, fd: FormData) {
-  const ctx = await writer(slug);
-  const file = fd.get("file");
-  const text = file instanceof File && file.size > 0 ? (file.size > 2_000_000 ? "" : await file.text()) : String(fd.get("text") ?? "");
-  if (!text.trim()) return go(slug, "/import", "Paste rows or choose a CSV file (up to 2 MB).");
-  const plan = planFieldImport(text);
-  if (!plan.rows.length) return go(slug, "/import", `Nothing to add. ${plan.invalid} row(s) had no business name or valid phone. Check the header row: Business name, Owner, Phone, Address, Area, Segment.`);
-  const phones = plan.rows.map((r) => r.phone_e164!).filter(Boolean);
-  const existing = new Map<string, { id: string; field_status: string | null }>();
-  for (let i = 0; i < phones.length; i += 200) {
-    const { data } = await ctx.supabase.from("contacts").select("id, phone_e164, field_status").eq("organization_id", ctx.company.id).in("phone_e164", phones.slice(i, i + 200));
-    (data ?? []).forEach((c) => existing.set(c.phone_e164 as string, { id: c.id, field_status: c.field_status }));
-  }
-  const fresh = plan.rows.filter((r) => !existing.has(r.phone_e164!));
-  const joining = plan.rows.filter((r) => existing.get(r.phone_e164!)?.field_status === null);
-  for (let i = 0; i < fresh.length; i += 500) {
-    const { error } = await ctx.supabase.from("contacts").insert(fresh.slice(i, i + 500).map((r) => ({ organization_id: ctx.company.id, owner_id: ctx.userId, field_status: "to_visit", ...r })));
-    if (error) return go(slug, "/import", `Stopped after ${i} rows: ${error.message}`);
-  }
-  for (const r of joining) await ctx.supabase.from("contacts").update({ field_status: "to_visit", field_segment: r.field_segment }).eq("id", existing.get(r.phone_e164!)!.id);
-  revalidatePath(`/c/${slug}`, "layout");
-  const skipped = plan.rows.length - fresh.length - joining.length;
-  return go(slug, "/leads", `Added ${fresh.length} lead(s).${joining.length ? ` ${joining.length} already in the OS joined the field list.` : ""}${skipped ? ` ${skipped} already on the field list were skipped.` : ""}${plan.duplicatesInFile ? ` ${plan.duplicatesInFile} duplicate row(s) in the file were skipped.` : ""}${plan.invalid ? ` ${plan.invalid} row(s) had no name or valid phone.` : ""}`);
-}
-
-/** Saves today's route (up to 9 leads, in visiting order) for the signed-in person. */
-export async function saveRouteAction(slug: string, ids: string[]) {
-  const ctx = await writer(slug);
-  const clean = [...new Set(ids.filter((x) => z.uuid().safeParse(x).success))].slice(0, MAX_ROUTE_STOPS);
-  const { error } = await ctx.supabase.from("field_route_plans").upsert({ organization_id: ctx.company.id, user_id: ctx.userId, plan_date: todayInBusinessTz(), contact_ids: clean },
-    { onConflict: "organization_id,user_id,plan_date" });
-  if (error) throw new Error(error.message);
-  revalidatePath(`/c/${slug}/field`);
 }
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
@@ -272,14 +235,3 @@ export async function readMapsLinkAction(raw: string): Promise<MapsLinkInfo | { 
   return parseMapsUrl(url) ?? { error: "No place or pin found in that link. Open the shop in Google Maps, tap Share, then Copy link." };
 }
 
-/** Puts existing leads (from Apollo, CSV imports or outreach) on the field list as "To visit". */
-export async function addExistingToFieldAction(slug: string, fd: FormData) {
-  const ctx = await writer(slug);
-  const ids = fd.getAll("id").map(String).filter((x) => z.uuid().safeParse(x).success).slice(0, 500);
-  if (!ids.length) return go(slug, "/from-leads", "Tick at least one lead.");
-  const seg = z.enum(SEGMENTS).catch("other").parse(fd.get("segment"));
-  const { data, error } = await ctx.supabase.from("contacts").update({ field_status: "to_visit", field_segment: seg })
-    .eq("organization_id", ctx.company.id).in("id", ids).is("field_status", null).select("id");
-  revalidatePath(`/c/${slug}`, "layout");
-  return go(slug, "/leads", error ? `Not saved: ${error.message}` : `${data?.length ?? 0} lead(s) added to your field list.`);
-}

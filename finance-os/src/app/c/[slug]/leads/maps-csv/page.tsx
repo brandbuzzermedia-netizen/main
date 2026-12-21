@@ -33,7 +33,7 @@ export default async function MapsCsvPage({ params, searchParams }: PageProps<"/
               style={{ width: "100%", border: `1px solid ${C.btnLine}`, borderRadius: 4, padding: 10, fontSize: 13.5, fontFamily: "var(--font-mono), monospace", boxSizing: "border-box" }} />
           </label>
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14.5 }}>
-            <input type="checkbox" name="to_field" defaultChecked style={{ width: 20, height: 20 }} /> Also put them on the field visit list and map (To visit)
+            <input type="checkbox" name="to_field" defaultChecked style={{ width: 20, height: 20 }} /> Also put them on the field visit list (To visit)
           </label>
           <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.5 }}>
             Businesses already in the OS (same phone or Google place ID) are skipped. Leads are saved as B2B business contacts: calls, visits and email;
